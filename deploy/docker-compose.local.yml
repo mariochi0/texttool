@@ -1,0 +1,24 @@
+name: test-platform-local
+
+services:
+  platform:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.local
+    image: test-platform-local:latest
+    container_name: test-platform
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////data/preview.db
+      # 与内置迁移数据一致的密钥，用于解密已保存的敏感变量
+      SECRET_KEY: preview-secret-key-change-me-32-bytes-min
+      APP_ENV: production
+      SEED_PREVIEW_DATA: "true"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: Admin12345
+      ADMIN_EMAIL: admin@example.com
+    volumes:
+      # 数据持久化到本机 deploy/data 目录，升级/重建容器不会丢数据
+      - ./data:/data
+    restart: unless-stopped

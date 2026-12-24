@@ -1,0 +1,52 @@
+# syntax=docker/dockerfile:1
+
+# 前端构建阶段：把 Vue 应用编译为静态文件
+FROM node:20-alpine AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# 运行阶段：单容器内置 FastAPI + 编译后的前端 + Playwright Chromium + SQLite
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+WORKDIR /app/backend
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+RUN pip install --upgrade pip && pip install .
+
+# 安装 Playwright 浏览器及其系统依赖；同时安装无头浏览器 shell
+RUN python -m playwright install --with-deps chromium \
+    && python -m playwright install chromium-headless-shell
+
+COPY backend/alembic.ini ./
+COPY backend/alembic ./alembic
+COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
+COPY deploy/seed/ /app/seed/
+COPY deploy/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh && mkdir -p /data
+
+ENV DATABASE_URL=sqlite+aiosqlite:////data/preview.db \
+    SECRET_KEY=preview-secret-key-change-me-32-bytes-min \
+    APP_ENV=production \
+    SEED_PREVIEW_DATA=true
+
+VOLUME ["/data"]
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"
+
+ENTRYPOINT ["/app/entrypoint.sh"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+**/__pycache__
+**/*.py[cod]
+**/.venv
+backend/.venv
+backend/preview.db
+backend/*.db
+backend/*.sqlite3
+frontend/node_modules
+frontend/dist
+deploy/data
+*.log

@@ -20,6 +20,10 @@ dist/
 *.db
 *.sqlite3
 
+# 本地 Docker 部署运行时数据（迁移种子数据除外）
+deploy/data/
+!deploy/seed/preview.db
+
 # Logs & system
 *.log
 .DS_Store

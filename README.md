@@ -83,7 +83,53 @@ BROWSER_EXECUTABLE_PATH=/path/to/chrome bash scripts/preview.sh
 PORT=8081 bash scripts/preview.sh
 ```
 
-## 快速启动（Docker Compose）
+## 部署到自己的电脑（Windows + Docker Desktop，一键部署）
+
+适合单人在 Windows 10/11 自己电脑上长期使用：单容器内置后端、前端、SQLite 与 Playwright Chromium，不需要额外安装 PostgreSQL / Redis / MinIO。
+
+### 前置准备
+
+1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)（安装时勾选 WSL2）。
+2. 把代码拉到电脑上（已克隆过则 `git pull`）：
+
+```bash
+git clone -b trae/agent-ZsVLeW https://github.com/mariochi0/texttool.git
+cd texttool
+```
+
+### 启动
+
+双击 `deploy\windows\start.bat`，或在 PowerShell / CMD 中运行：
+
+```bat
+cd deploy
+docker compose -f docker-compose.local.yml up --build -d
+```
+
+首次启动会构建镜像并下载 Playwright Chromium，需要几分钟；启动完成后自动打开：
+
+- 访问地址：http://localhost:8080
+- 默认账号：`admin / Admin12345`
+- API 文档：http://localhost:8080/docs
+
+> 首次启动会自动把仓库内置的会话数据（`deploy/seed/preview.db`，包含当前的项目、用例、UI 元素库、执行记录）复制到 `deploy/data/preview.db`，无需手动初始化。
+
+### 停止 / 重启 / 升级
+
+- 停止服务：双击 `deploy\windows\stop.bat`，或 `docker compose -f docker-compose.local.yml down`
+- 再次启动：`docker compose -f docker-compose.local.yml up -d`（不需要重新 build）
+- 升级代码：`git pull` 后重新执行 `start.bat`，数据保存在 `deploy\data`，不会丢失
+
+### 数据与备份
+
+- 所有运行时数据（项目、用例、元素库、执行记录）都在 `deploy\data\preview.db` 一个文件里。
+- 备份：直接复制 `deploy\data\preview.db` 到别处即可。
+- 恢复：停止服务后，把备份文件覆盖回 `deploy\data\preview.db`，再启动。
+- 重置为内置初始数据：停止服务后删除 `deploy\data\preview.db`，再次启动会自动重新从 `deploy/seed/preview.db` 初始化。
+- 如果想让本地从空数据库开始：把 `deploy/docker-compose.local.yml` 里的 `SEED_PREVIEW_DATA` 改为 `"false"`，删除 `deploy\data\preview.db` 后重启（会用 `ADMIN_USERNAME / ADMIN_PASSWORD` 自动创建管理员）。
+- 在容器中测试你电脑上的其他本地服务时，请使用 `http://host.docker.internal:<端口>` 而不是 `127.0.0.1`；测试平台自身仍使用环境里配置的 `http://127.0.0.1:8080`。
+
+## 快速启动（Docker Compose 开发环境）
 
 ```bash
 cp deploy/.env.example deploy/.env
