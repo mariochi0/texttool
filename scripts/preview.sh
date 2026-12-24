@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 FRONTEND_DIR="$ROOT_DIR/frontend"
 PYTHON_BIN="${PYTHON_BIN:-$BACKEND_DIR/.venv/bin/python}"
+PORT="${PORT:-8000}"
 
 if [ ! -x "$PYTHON_BIN" ]; then
   echo "未找到后端虚拟环境: $PYTHON_BIN"
@@ -28,6 +29,6 @@ echo "[3/4] 创建预览管理员..."
   --password "${ADMIN_PASSWORD:-Admin12345}" \
   --email "${ADMIN_EMAIL:-admin@example.com}"
 
-echo "[4/4] 启动单端口服务: http://localhost:8000"
+echo "[4/4] 启动单端口服务: http://localhost:${PORT}"
 echo "预览账号: ${ADMIN_USERNAME:-admin} / ${ADMIN_PASSWORD:-Admin12345}"
-exec "$PYTHON_BIN" -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+exec "$PYTHON_BIN" -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT"

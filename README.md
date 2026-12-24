@@ -62,6 +62,14 @@ bash scripts/preview.sh
 
 然后预览 `http://localhost:8000`，默认账号：`admin / Admin12345`。
 
+如果 8000 端口被旧项目占用，可以换一个固定端口：
+
+```bash
+PORT=8001 bash scripts/preview.sh
+```
+
+然后预览 `http://localhost:8001`。
+
 ## 快速启动（Docker Compose）
 
 ```bash
