@@ -70,6 +70,8 @@ PORT=8001 bash scripts/preview.sh
 
 然后预览 `http://localhost:8001`。
 
+在 Trae 远程环境中，预览链接里的 `-p-` 后必须是实际应用端口（如 `-p-8001`），不能是预览代理端口 `16000`；否则会报 `dynamic target port not allowed`。
+
 ## 快速启动（Docker Compose）
 
 ```bash
