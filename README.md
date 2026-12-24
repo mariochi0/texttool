@@ -87,23 +87,32 @@ PORT=8081 bash scripts/preview.sh
 
 适合单人在 Windows 10/11 自己电脑上长期使用：单容器内置后端、前端、SQLite 与 Playwright Chromium，不需要额外安装 PostgreSQL / Redis / MinIO。
 
-### 前置准备
+### 方式 A：全自动安装（一条命令，推荐）
 
-1. 安装并启动 [Docker Desktop](https://www.docker.com/products/docker-desktop/)（安装时勾选 WSL2）。
-2. 把代码拉到电脑上（已克隆过则 `git pull`）：
+在 Windows 上打开 PowerShell，复制粘贴下面这一整行命令并回车（会弹出 UAC 管理员确认，点“是”）：
 
-```bash
-git clone -b trae/agent-ZsVLeW https://github.com/mariochi0/texttool.git
-cd texttool
+```powershell
+[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $f="$env:TEMP\install-test-platform.ps1"; if(Test-Path $f){Remove-Item $f -Force}; (New-Object Net.WebClient).DownloadFile('https://raw.githubusercontent.com/mariochi0/texttool/trae/agent-ZsVLeW/deploy/windows/install-all.ps1',$f); Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$f`""
 ```
 
-### 启动
+脚本会自动完成：
+- 检查并通过 winget 安装 Git、Docker Desktop（如缺失）
+- 启动 Docker Desktop 并等待引擎就绪
+- 把代码下载到 `%USERPROFILE%\texttool`
+- 构建镜像并启动平台（自动迁移内置数据）
+- 等待健康检查通过后打开 http://localhost:8080
 
-双击 `deploy\windows\start.bat`，或在 PowerShell / CMD 中运行：
+> 如果 Docker Desktop 是刚安装的，脚本提示引擎未就绪，请先重启电脑，再重新执行一次上面的命令即可。
 
-```bat
-cd deploy
-docker compose -f docker-compose.local.yml up --build -d
+### 方式 B：手动安装（已安装 Docker Desktop）
+
+双击 `deploy\windows\start.bat`，或在 PowerShell 中运行：
+
+```powershell
+cd $env:USERPROFILE
+git clone -b trae/agent-ZsVLeW https://github.com/mariochi0/texttool.git
+cd texttool
+.\deploy\windows\start.bat
 ```
 
 首次启动会构建镜像并下载 Playwright Chromium，需要几分钟；启动完成后自动打开：
