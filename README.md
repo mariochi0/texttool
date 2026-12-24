@@ -57,11 +57,13 @@ docker compose up --build -d
 - API 文档：http://localhost:8000/docs
 - MinIO 控制台：http://localhost:9001
 
-数据库迁移（模型与迁移脚本补齐后）：
+初始化数据库与管理员：
 
 ```bash
 cd deploy
 docker compose exec backend alembic upgrade head
+docker compose exec backend python -m app.cli create-admin \
+  --username admin --password 'Admin12345' --email admin@example.com
 ```
 
 ## 本地开发
@@ -88,9 +90,14 @@ npm run dev
 
 Vite 已将 `/api` 代理到 `http://localhost:8000`。
 
+## 账号
+
+首次使用需要通过 CLI 创建管理员账号（见上方“初始化数据库与管理员”）。创建后可在 `/login` 登录。
+
 ## 当前状态
 
-- 后端：应用可启动，`/api/v1/health` 可用；其余路由按 API 契约建好占位（返回 501）。
-- 前端：布局、路由与各模块页面骨架已就绪，等待接入接口。
-- 数据库：Base、Mixin、Alembic 环境已配置，业务模型与迁移待补充。
+- 数据库：24 张业务表已落成 SQLAlchemy 模型，初始 Alembic 迁移可执行。
+- 后端：已实现本地账号登录 / 当前用户 / 修改密码，以及项目、成员、环境、变量 CRUD。
+- 前端：已完成登录页、路由鉴权、当前用户展示与退出登录；其他业务页面仍为骨架占位。
+- 仍未实现：模块、接口定义 / OpenAPI 导入、用例与版本、计划、执行与报告、AI、Token、通知、审计查询等（返回 501）。
 - Runner / Worker：Celery 应用与 Playwright 镜像骨架已配置。

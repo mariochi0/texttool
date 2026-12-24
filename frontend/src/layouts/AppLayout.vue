@@ -9,14 +9,23 @@ import {
   Timer,
 } from "@element-plus/icons-vue";
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+
+import { useAuthStore } from "@/stores/auth";
 
 const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
 
 const projectId = computed(() =>
   typeof route.params.projectId === "string" ? route.params.projectId : "",
 );
 const activePath = computed(() => route.path);
+
+function handleLogout() {
+  auth.logout();
+  router.push({ name: "login" });
+}
 </script>
 
 <template>
@@ -60,7 +69,11 @@ const activePath = computed(() => route.path);
     <el-container>
       <el-header class="app-header">
         <span class="page-title">{{ route.meta.title ?? "一体化测试平台" }}</span>
-        <el-tag type="info" effect="plain">首期骨架</el-tag>
+        <div class="header-right">
+          <el-tag type="info" effect="plain">首期骨架</el-tag>
+          <span class="user-name">{{ auth.user?.display_name ?? "未登录" }}</span>
+          <el-button link type="primary" @click="handleLogout">退出登录</el-button>
+        </div>
       </el-header>
       <el-main class="app-main">
         <router-view />
@@ -109,6 +122,17 @@ const activePath = computed(() => route.path);
 .page-title {
   font-size: 16px;
   font-weight: 500;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-name {
+  color: #374151;
+  font-size: 13px;
 }
 
 .app-main {

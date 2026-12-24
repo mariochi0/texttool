@@ -22,3 +22,12 @@ class ErrorResponse(BaseModel):
     message: str
     details: dict[str, Any] | None = None
     request_id: str | None = None
+
+
+def ok(data: Any = None, request_id: str | None = None) -> dict[str, Any]:
+    return {
+        "code": "OK",
+        "message": "success",
+        "data": data,
+        "request_id": request_id,
+    }

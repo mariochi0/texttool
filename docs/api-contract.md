@@ -206,9 +206,9 @@ POST /api/v1/projects/{project_id}/environments
 | 方法 | 路径 | 说明 | 权限 |
 | --- | --- | --- | --- |
 | GET | `/projects/{project_id}/variables` | 变量列表，支持 `scope_type`、`scope_id` | viewer+（密钥值仅返回掩码） |
-| POST | `/projects/{project_id}/variables` | 创建变量 | member+ |
-| PATCH | `/variables/{variable_id}` | 修改变量；`value` 省略表示不修改 | member+ |
-| DELETE | `/variables/{variable_id}` | 删除变量 | member+ |
+| POST | `/projects/{project_id}/variables` | 创建变量 | owner+ |
+| PATCH | `/variables/{variable_id}` | 修改变量；`value` 省略表示不修改 | owner+ |
+| DELETE | `/variables/{variable_id}` | 删除变量 | owner+ |
 
 请求字段：`scope_type`（global/project/env/case）、`scope_id`、`key`、`value`、`is_secret`、`remark`。
 

@@ -62,4 +62,20 @@ const router = createRouter({
   ],
 });
 
+router.beforeEach((to) => {
+  const token = localStorage.getItem("access_token");
+  if (to.name !== "login" && !token) {
+    return { name: "login" };
+  }
+  if (to.name === "login" && token) {
+    return { name: "dashboard" };
+  }
+  return true;
+});
+
+router.afterEach((to) => {
+  const title = typeof to.meta.title === "string" ? to.meta.title : "一体化测试平台";
+  document.title = `${title} - Test Platform`;
+});
+
 export default router;

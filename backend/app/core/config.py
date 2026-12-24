@@ -9,12 +9,11 @@ class Settings(BaseSettings):
     app_name: str = "Unified Test Platform"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
-    secret_key: str = "change-me-in-production"
+    secret_key: str = "change-me-in-production-use-at-least-32-bytes"
+    access_token_expire_minutes: int = 480
     cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
-    database_url: str = (
-        "postgresql+asyncpg://testplatform:testplatform@postgres:5432/testplatform"
-    )
+    database_url: str = "postgresql+asyncpg://testplatform:testplatform@postgres:5432/testplatform"
     redis_url: str = "redis://redis:6379/0"
 
     minio_endpoint: str = "minio:9000"
