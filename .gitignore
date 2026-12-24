@@ -16,6 +16,10 @@ dist/
 .env
 .env.local
 
+# Local databases
+*.db
+*.sqlite3
+
 # Logs & system
 *.log
 .DS_Store

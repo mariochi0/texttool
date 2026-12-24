@@ -42,6 +42,26 @@
 └── docs/                  # PRD、数据模型、API 契约
 ```
 
+## Trae 单端口预览（无 Docker）
+
+如果 Trae 运行/预览只能暴露一个固定端口（出现 `dynamic target port not allowed` 等报错），可以使用单端口预览脚本：前端构建后由 FastAPI 同端口托管，数据库使用 SQLite，不需要 PostgreSQL/Redis/MinIO。
+
+首次准备依赖：
+
+```bash
+cd backend && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+cd ../frontend && npm install
+```
+
+启动：
+
+```bash
+cd ..
+bash scripts/preview.sh
+```
+
+然后预览 `http://localhost:8000`，默认账号：`admin / Admin12345`。
+
 ## 快速启动（Docker Compose）
 
 ```bash
