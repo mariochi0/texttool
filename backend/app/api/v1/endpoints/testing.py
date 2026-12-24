@@ -5,71 +5,6 @@ from app.api.deps import not_implemented
 router = APIRouter()
 
 
-@router.get("/projects/{project_id}/cases")
-async def list_cases(project_id: str):
-    not_implemented("list cases")
-
-
-@router.post("/projects/{project_id}/cases")
-async def create_case(project_id: str):
-    not_implemented("create case")
-
-
-@router.get("/cases/{case_id}")
-async def get_case(case_id: str):
-    not_implemented("get case")
-
-
-@router.patch("/cases/{case_id}")
-async def update_case(case_id: str):
-    not_implemented("update case")
-
-
-@router.delete("/cases/{case_id}")
-async def delete_case(case_id: str):
-    not_implemented("delete case")
-
-
-@router.get("/cases/{case_id}/versions")
-async def list_case_versions(case_id: str):
-    not_implemented("list case versions")
-
-
-@router.post("/cases/{case_id}/versions")
-async def create_case_version(case_id: str):
-    not_implemented("create case version")
-
-
-@router.post("/cases/{case_id}/submit-review")
-async def submit_case_review(case_id: str):
-    not_implemented("submit case review")
-
-
-@router.post("/cases/{case_id}/approve")
-async def approve_case(case_id: str):
-    not_implemented("approve case")
-
-
-@router.post("/cases/{case_id}/reject")
-async def reject_case(case_id: str):
-    not_implemented("reject case")
-
-
-@router.post("/cases/{case_id}/deprecate")
-async def deprecate_case(case_id: str):
-    not_implemented("deprecate case")
-
-
-@router.post("/cases/{case_id}/debug")
-async def debug_case(case_id: str):
-    not_implemented("debug case")
-
-
-@router.post("/cases/{case_id}/runs")
-async def run_case(case_id: str):
-    not_implemented("run single case")
-
-
 @router.get("/projects/{project_id}/plans")
 async def list_plans(project_id: str):
     not_implemented("list plans")
@@ -143,16 +78,6 @@ async def evaluate_quality_gate(run_id: str):
 @router.post("/runs/{run_id}/cancel")
 async def cancel_run(run_id: str):
     not_implemented("cancel run")
-
-
-@router.get("/executions/{execution_id}")
-async def get_execution(execution_id: str):
-    not_implemented("get execution")
-
-
-@router.get("/executions/{execution_id}/steps")
-async def list_execution_steps(execution_id: str):
-    not_implemented("list execution steps")
 
 
 @router.get("/executions/{execution_id}/artifacts")
