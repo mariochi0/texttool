@@ -34,6 +34,12 @@ const router = createRouter({
           meta: { title: "接口管理" },
         },
         {
+          path: "projects/:projectId/ui-elements",
+          name: "project-ui-elements",
+          component: () => import("@/views/ProjectUiElementsView.vue"),
+          meta: { title: "UI 元素库" },
+        },
+        {
           path: "projects/:projectId/cases",
           name: "project-cases",
           component: () => import("@/views/ProjectCasesView.vue"),

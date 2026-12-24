@@ -31,7 +31,8 @@ from app.schemas.case import (
     StepResultOut,
 )
 from app.schemas.common import ok
-from app.services.dsl import execute_case_content, validate_case_content
+from app.services.dsl import validate_case_content
+from app.services.execution import execute_case_content_dispatch
 
 router = APIRouter()
 
@@ -556,16 +557,20 @@ async def _execute_case(
     )
     db.add(execution)
     await db.flush()
+    # 先提交执行记录，释放数据库写锁，避免 UI 步骤访问同一后端时被自身事务阻塞
+    await db.commit()
 
     started = time.perf_counter()
     try:
-        results = await execute_case_content(
+        results = await execute_case_content_dispatch(
             content,
+            project_id=case.project_id,
             base_url=environment.base_url,
             env_headers=environment.headers_json or {},
             variables=variables,
             secret_values=secrets,
             step_index=payload.step_index,
+            db=db,
         )
     except Exception as exc:  # noqa: BLE001
         results = [

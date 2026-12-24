@@ -24,6 +24,7 @@ dependencies = [
   "bcrypt>=4.2,<5.0",
   "cryptography>=43,<46",
   "pyyaml>=6.0,<7.0",
+  "playwright>=1.49,<2.0",
 ]
 
 [project.optional-dependencies]

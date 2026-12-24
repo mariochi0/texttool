@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  Aim,
   Connection,
   DataAnalysis,
   Document,
@@ -42,6 +43,7 @@ watch(
 
 const projectModules = [
   { key: "apis", label: "接口管理", icon: Connection },
+  { key: "ui-elements", label: "UI 元素库", icon: Aim },
   { key: "cases", label: "用例管理", icon: List },
   { key: "plans", label: "测试计划", icon: Odometer },
   { key: "runs", label: "执行与报告", icon: Timer },

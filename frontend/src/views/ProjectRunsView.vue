@@ -246,6 +246,21 @@ function assertionRows(step: StepItem): AssertionRow[] {
   return [];
 }
 
+function responsePreview(step: StepItem): unknown {
+  if (!step.response_json || typeof step.response_json !== "object") return step.response_json;
+  const clone: Record<string, unknown> = { ...(step.response_json as Record<string, unknown>) };
+  delete clone.screenshot;
+  delete clone.failure_screenshot;
+  return clone;
+}
+
+function screenshotOf(step: StepItem): string | null {
+  if (!step.response_json || typeof step.response_json !== "object") return null;
+  const data = step.response_json as Record<string, unknown>;
+  const value = data.failure_screenshot ?? data.screenshot;
+  return typeof value === "string" ? value : null;
+}
+
 function hasContent(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === "string") return value.length > 0;
@@ -631,12 +646,22 @@ onMounted(async () => {
             </div>
           </template>
 
-          <el-collapse v-if="step.step_type === 'http'" class="step-collapse">
-            <el-collapse-item title="请求" name="request">
+          <template v-if="screenshotOf(step)">
+            <div class="block-title">截图</div>
+            <el-image
+              :src="screenshotOf(step)!"
+              :preview-src-list="[screenshotOf(step)!]"
+              fit="contain"
+              class="step-screenshot"
+            />
+          </template>
+
+          <el-collapse v-if="step.step_type === 'http' || step.step_type.startsWith('ui.') || step.step_type === 'wait'" class="step-collapse">
+            <el-collapse-item title="请求 / 动作" name="request">
               <pre class="json-block">{{ pretty(step.request_json) || "无" }}</pre>
             </el-collapse-item>
             <el-collapse-item title="响应" name="response">
-              <pre class="json-block">{{ pretty(step.response_json) || "无" }}</pre>
+              <pre class="json-block">{{ pretty(responsePreview(step)) || "无" }}</pre>
             </el-collapse-item>
           </el-collapse>
           <pre v-if="step.log_text" class="json-block log-block">{{ step.log_text }}</pre>
@@ -886,6 +911,13 @@ onMounted(async () => {
 
 .log-block {
   margin-top: 8px;
+}
+
+.step-screenshot {
+  max-width: 100%;
+  max-height: 380px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
 }
 
 .triage-head {

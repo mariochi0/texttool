@@ -116,3 +116,51 @@ class ApiDefinitionOut(BaseModel):
     source: str
     created_at: datetime
     updated_at: datetime
+
+
+UiLocatorType = Literal["testid", "css", "text", "xpath", "placeholder", "label"]
+
+
+class UiLocator(BaseModel):
+    type: UiLocatorType
+    value: str = Field(min_length=1, max_length=512)
+
+
+class UiElementCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    page: str | None = Field(default=None, max_length=128)
+    module_id: UUID | None = None
+    locators: list[UiLocator] = Field(min_length=1, max_length=10)
+
+
+class UiElementUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    page: str | None = Field(default=None, max_length=128)
+    module_id: UUID | None = None
+    locators: list[UiLocator] | None = Field(default=None, min_length=1, max_length=10)
+
+
+class UiElementVersionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    element_id: UUID
+    version: int
+    locators: list[Any]
+    created_by: UUID | None
+    created_at: datetime
+
+
+class UiElementOut(BaseModel):
+    id: UUID
+    project_id: UUID
+    module_id: UUID | None
+    name: str
+    page: str | None
+    status: str
+    current_version_id: UUID | None
+    current_version: int | None = None
+    locators: list[Any] = Field(default_factory=list)
+    created_by: UUID | None
+    created_at: datetime
+    updated_at: datetime

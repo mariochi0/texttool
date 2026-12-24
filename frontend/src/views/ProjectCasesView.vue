@@ -53,7 +53,7 @@ interface Assertion {
 }
 
 interface Step {
-  type: "http" | "wait";
+  type: string;
   name?: string;
   method?: string;
   url?: string;
@@ -65,6 +65,11 @@ interface Step {
   duration_ms?: number;
   extract?: Record<string, string>;
   assertions?: Assertion[];
+  element?: string;
+  selector?: string;
+  value?: unknown;
+  op?: string;
+  key?: string;
 }
 
 interface CaseContent {
@@ -85,7 +90,7 @@ interface AssertionDraft {
 }
 
 interface StepDraft {
-  type: "http" | "wait";
+  type: string;
   name: string;
   method: string;
   url: string;
@@ -96,6 +101,19 @@ interface StepDraft {
   jsonText: string;
   extractText: string;
   assertions: AssertionDraft[];
+  element: string;
+  selector: string;
+  value: string;
+  op: string;
+  key: string;
+}
+
+interface UiElementOption {
+  id: string;
+  name: string;
+  page: string | null;
+  status: string;
+  locators: Array<{ type: string; value: string }>;
 }
 
 interface StepResult {
@@ -155,6 +173,7 @@ const page = ref(1);
 const pageSize = 20;
 const modules = ref<ModuleNode[]>([]);
 const environments = ref<Environment[]>([]);
+const uiElements = ref<UiElementOption[]>([]);
 
 const filters = reactive({
   keyword: "",
@@ -249,6 +268,21 @@ function defaultHttpStep(): StepDraft {
     jsonText: "",
     extractText: "",
     assertions: [],
+    element: "",
+    selector: "",
+    value: "",
+    op: "contains",
+    key: "Enter",
+  };
+}
+
+function defaultUiStep(): StepDraft {
+  return {
+    ...defaultHttpStep(),
+    type: "ui.goto",
+    name: "打开页面",
+    url: "{{base_url}}/",
+    timeout_ms: 10000,
   };
 }
 
@@ -260,8 +294,11 @@ function stepToDraft(step: Step): StepDraft {
   const jsonBody = step.json !== undefined ? JSON.stringify(step.json, null, 2) : "";
   const extract =
     step.extract && Object.keys(step.extract).length ? JSON.stringify(step.extract, null, 2) : "";
+  let draftType = "http";
+  if (step.type === "wait") draftType = "wait";
+  else if (String(step.type).startsWith("ui.")) draftType = step.type;
   return {
-    type: step.type === "wait" ? "wait" : "http",
+    type: draftType,
     name: step.name ?? "",
     method: step.method ?? "GET",
     url: step.url ?? "",
@@ -282,6 +319,16 @@ function stepToDraft(step: Step): StepDraft {
             ? item.value
             : JSON.stringify(item.value),
     })),
+    element: step.element ?? "",
+    selector: step.selector ?? "",
+    value:
+      step.value === undefined || step.value === null
+        ? ""
+        : typeof step.value === "string"
+          ? step.value
+          : JSON.stringify(step.value),
+    op: step.op ?? "contains",
+    key: step.key ?? "Enter",
   };
 }
 
@@ -321,6 +368,39 @@ function buildContent(): CaseContent {
         name: step.name.trim() || undefined,
         duration_ms: Number(step.duration_ms) || 0,
       };
+    }
+    if (step.type.startsWith("ui.")) {
+      const result: Step = {
+        type: step.type,
+        name: step.name.trim() || undefined,
+        timeout_ms: Number(step.timeout_ms) || 10000,
+      };
+      const element = step.element.trim();
+      const selector = step.selector.trim();
+      const needsTarget = ["ui.click", "ui.fill", "ui.assert_visible", "ui.assert_text"];
+      if (needsTarget.includes(step.type) && !element && !selector) {
+        throw new Error(`${label} 需要选择元素或填写 CSS 选择器`);
+      }
+      if (element) result.element = element;
+      if (selector) result.selector = selector;
+      if (step.type === "ui.goto") {
+        if (!step.url.trim()) throw new Error(`${label} 缺少页面 URL`);
+        result.url = step.url.trim();
+      } else if (step.type === "ui.fill") {
+        result.value = step.value;
+      } else if (step.type === "ui.press") {
+        if (!step.key.trim()) throw new Error(`${label} 缺少按键`);
+        result.key = step.key.trim();
+      } else if (step.type === "ui.assert_text") {
+        if (!step.value.trim()) throw new Error(`${label} 缺少断言期望值`);
+        result.op = step.op || "contains";
+        result.value = step.value;
+      } else if (step.type === "ui.assert_url") {
+        if (!step.value.trim()) throw new Error(`${label} 缺少 URL 断言期望值`);
+        result.op = step.op || "contains";
+        result.value = step.value;
+      }
+      return result;
     }
     if (!step.url.trim()) {
       throw new Error(`${label} 缺少请求 URL`);
@@ -379,6 +459,18 @@ async function fetchModules() {
     modules.value = response.data.data.items;
   } catch (error) {
     ElMessage.error(errorMessage(error));
+  }
+}
+
+async function fetchUiElements() {
+  try {
+    const response = await http.get<ApiResponse<PageData<UiElementOption>>>(
+      `/projects/${projectId.value}/ui-elements`,
+      { params: { page: 1, page_size: 100, status: "active" } },
+    );
+    uiElements.value = response.data.data.items;
+  } catch {
+    uiElements.value = [];
   }
 }
 
@@ -476,24 +568,35 @@ function backToList() {
   fetchCases();
 }
 
-function addStep(type: "http" | "wait") {
+function addStep(type: "http" | "wait" | "ui") {
   if (type === "wait") {
     steps.value.push({
+      ...defaultHttpStep(),
       type: "wait",
       name: "等待",
-      method: "GET",
       url: "",
-      timeout_ms: 10000,
       duration_ms: 500,
-      headersText: "",
-      paramsText: "",
-      jsonText: "",
-      extractText: "",
-      assertions: [],
     });
+  } else if (type === "ui") {
+    steps.value.push(defaultUiStep());
   } else {
     steps.value.push(defaultHttpStep());
   }
+}
+
+function responsePreview(item: StepResult): unknown {
+  if (!item.response_json || typeof item.response_json !== "object") return item.response_json;
+  const clone: Record<string, unknown> = { ...(item.response_json as Record<string, unknown>) };
+  delete clone.screenshot;
+  delete clone.failure_screenshot;
+  return clone;
+}
+
+function screenshotOf(item: StepResult): string | null {
+  if (!item.response_json || typeof item.response_json !== "object") return null;
+  const data = item.response_json as Record<string, unknown>;
+  const value = data.failure_screenshot ?? data.screenshot;
+  return typeof value === "string" ? value : null;
 }
 
 function removeStep(index: number) {
@@ -681,7 +784,7 @@ function handlePageChange(next: number) {
 }
 
 onMounted(async () => {
-  await Promise.all([fetchModules(), fetchEnvironments()]);
+  await Promise.all([fetchModules(), fetchEnvironments(), fetchUiElements()]);
   await fetchCases();
 });
 </script>
@@ -901,19 +1004,32 @@ onMounted(async () => {
           <h4>场景步骤</h4>
           <div>
             <el-button size="small" :icon="Plus" @click="addStep('http')">添加 HTTP 步骤</el-button>
+            <el-button size="small" :icon="Plus" @click="addStep('ui')">添加 UI 步骤</el-button>
             <el-button size="small" :icon="Plus" @click="addStep('wait')">添加等待</el-button>
           </div>
         </div>
 
-        <el-empty v-if="!steps.length" description="还没有步骤，添加一个 HTTP 步骤开始编排" />
+        <el-empty v-if="!steps.length" description="还没有步骤，添加一个 HTTP 或 UI 步骤开始编排" />
 
         <div v-for="(step, index) in steps" :key="index" class="step-card">
           <div class="step-header">
             <div class="step-title">
               <el-tag size="small" effect="dark">步骤 {{ index + 1 }}</el-tag>
-              <el-select v-model="step.type" size="small" style="width: 100px">
-                <el-option label="HTTP" value="http" />
-                <el-option label="等待" value="wait" />
+              <el-select v-model="step.type" size="small" style="width: 140px">
+                <el-option-group label="接口 / 通用">
+                  <el-option label="HTTP 请求" value="http" />
+                  <el-option label="等待" value="wait" />
+                </el-option-group>
+                <el-option-group label="浏览器 UI">
+                  <el-option label="打开页面" value="ui.goto" />
+                  <el-option label="点击元素" value="ui.click" />
+                  <el-option label="输入文本" value="ui.fill" />
+                  <el-option label="按键" value="ui.press" />
+                  <el-option label="断言可见" value="ui.assert_visible" />
+                  <el-option label="断言文本" value="ui.assert_text" />
+                  <el-option label="断言 URL" value="ui.assert_url" />
+                  <el-option label="页面截图" value="ui.screenshot" />
+                </el-option-group>
               </el-select>
               <el-input v-model="step.name" size="small" placeholder="步骤名称" style="width: 220px" />
             </div>
@@ -986,11 +1102,75 @@ onMounted(async () => {
             </div>
           </template>
 
-          <template v-else>
+          <template v-else-if="step.type === 'wait'">
             <div class="step-row">
               <span class="subtitle">等待时长(ms)</span>
               <el-input-number v-model="step.duration_ms" :min="0" :max="60000" :step="500" controls-position="right" />
             </div>
+          </template>
+
+          <template v-else>
+            <div v-if="step.type === 'ui.goto'" class="step-row">
+              <el-input v-model="step.url" :placeholder="'{{base_url}}/login'" />
+              <span class="subtitle">超时(ms)</span>
+              <el-input-number v-model="step.timeout_ms" :min="1000" :max="60000" :step="1000" controls-position="right" />
+            </div>
+            <div v-else-if="step.type === 'ui.screenshot'" class="subtitle">
+              执行时会截取当前页面全页截图，并保存到步骤结果中用于报告查看
+            </div>
+            <template v-else>
+              <div class="step-row">
+                <el-select
+                  v-if="['ui.click', 'ui.fill', 'ui.press', 'ui.assert_visible', 'ui.assert_text'].includes(step.type)"
+                  v-model="step.element"
+                  filterable
+                  clearable
+                  placeholder="选择元素库元素"
+                  style="width: 230px"
+                >
+                  <el-option
+                    v-for="el in uiElements"
+                    :key="el.id"
+                    :label="`${el.name}${el.page ? ` · ${el.page}` : ''}`"
+                    :value="el.name"
+                  />
+                </el-select>
+                <el-input
+                  v-if="['ui.click', 'ui.fill', 'ui.press', 'ui.assert_visible', 'ui.assert_text'].includes(step.type)"
+                  v-model="step.selector"
+                  placeholder="或填 CSS 选择器（可选）"
+                  style="width: 220px"
+                />
+                <template v-if="step.type === 'ui.press'">
+                  <span class="subtitle">按键</span>
+                  <el-input v-model="step.key" placeholder="Enter / Tab / Control+A" style="width: 170px" />
+                </template>
+                <template v-if="step.type === 'ui.assert_url'">
+                  <el-select v-model="step.op" style="width: 140px">
+                    <el-option v-for="op in ['contains', 'eq', 'ne', 'not_contains', 'regex', 'not_empty', 'empty']" :key="op" :label="op" :value="op" />
+                  </el-select>
+                  <el-input v-model="step.value" :placeholder="'期望 URL，支持 {{变量}}'" />
+                </template>
+                <span class="subtitle">超时(ms)</span>
+                <el-input-number v-model="step.timeout_ms" :min="1000" :max="60000" :step="1000" controls-position="right" />
+              </div>
+              <div v-if="step.type === 'ui.fill'" class="step-row">
+                <span class="subtitle">输入值</span>
+                <el-input v-model="step.value" :placeholder="'支持 {{变量}}，例如 {{username}}'" />
+              </div>
+              <div v-if="step.type === 'ui.assert_text'" class="step-row">
+                <el-select v-model="step.op" style="width: 140px">
+                  <el-option v-for="op in ['contains', 'eq', 'ne', 'not_contains', 'regex', 'not_empty', 'empty']" :key="op" :label="op" :value="op" />
+                </el-select>
+                <el-input v-model="step.value" :placeholder="'期望文本，支持 {{变量}}'" />
+              </div>
+              <div v-if="step.type === 'ui.assert_visible'" class="subtitle">
+                等待元素可见，超时则步骤失败
+              </div>
+              <div v-if="['ui.click', 'ui.fill', 'ui.assert_visible', 'ui.assert_text'].includes(step.type) && !uiElements.length" class="subtitle">
+                还没有 UI 元素，可直接填写 CSS 选择器，或先到「UI 元素库」创建元素
+              </div>
+            </template>
           </template>
         </div>
       </div>
@@ -1053,13 +1233,22 @@ onMounted(async () => {
               <div class="field-label">提取变量</div>
               <pre class="code-block">{{ pretty(item.extracted_json) }}</pre>
             </div>
+            <div v-if="screenshotOf(item)" class="result-block">
+              <div class="field-label">截图</div>
+              <el-image
+                :src="screenshotOf(item)!"
+                :preview-src-list="[screenshotOf(item)!]"
+                fit="contain"
+                class="debug-screenshot"
+              />
+            </div>
             <div v-if="item.request_json" class="result-block">
               <div class="field-label">请求</div>
               <pre class="code-block">{{ pretty(item.request_json) }}</pre>
             </div>
             <div v-if="item.response_json" class="result-block">
               <div class="field-label">响应</div>
-              <pre class="code-block">{{ pretty(item.response_json) }}</pre>
+              <pre class="code-block">{{ pretty(responsePreview(item)) }}</pre>
             </div>
           </el-collapse-item>
         </el-collapse>
@@ -1074,6 +1263,13 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.debug-screenshot {
+  max-width: 100%;
+  max-height: 420px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
 }
 
 .panel {

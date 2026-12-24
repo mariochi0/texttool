@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     minio_bucket: str = "test-platform"
     minio_secure: bool = False
 
+    browser_executable_path: str | None = None
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

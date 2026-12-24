@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, not_implemented
+from app.api.deps import get_current_user
 from app.api.permissions import get_project_access
 from app.core.crypto import decrypt_value, encrypt_value
 from app.core.errors import AppError
@@ -18,6 +18,7 @@ from app.models.environment import Environment
 from app.models.module import Module
 from app.models.test_case import TestCase
 from app.models.test_plan import TestPlan
+from app.models.ui_element import UiElement, UiElementVersion
 from app.models.user import User
 from app.models.variable import Variable
 from app.schemas.asset import (
@@ -27,6 +28,10 @@ from app.schemas.asset import (
     EnvironmentCreate,
     EnvironmentOut,
     EnvironmentUpdate,
+    UiElementCreate,
+    UiElementOut,
+    UiElementUpdate,
+    UiElementVersionOut,
     VariableCreate,
     VariableOut,
     VariableUpdate,
@@ -672,31 +677,229 @@ async def import_openapi(
     return ok({"summary": summary, "errors": errors})
 
 
+def _ui_element_out(element: UiElement, version: UiElementVersion | None) -> dict:
+    return UiElementOut(
+        id=element.id,
+        project_id=element.project_id,
+        module_id=element.module_id,
+        name=element.name,
+        page=element.page,
+        status=element.status,
+        current_version_id=element.current_version_id,
+        current_version=version.version if version else None,
+        locators=version.locators if version else [],
+        created_by=element.created_by,
+        created_at=element.created_at,
+        updated_at=element.updated_at,
+    ).model_dump(mode="json")
+
+
+async def _get_ui_element(
+    element_id: UUID,
+    user: User,
+    db: AsyncSession,
+    min_role: str = ProjectRole.VIEWER,
+) -> tuple[UiElement, UiElementVersion | None]:
+    element = await db.get(UiElement, element_id)
+    if element is None:
+        raise AppError(404, "NOT_FOUND", "UI 元素不存在")
+    await get_project_access(element.project_id, user, db, min_role)
+    version = (
+        await db.get(UiElementVersion, element.current_version_id)
+        if element.current_version_id
+        else None
+    )
+    return element, version
+
+
 @router.get("/projects/{project_id}/ui-elements")
-async def list_ui_elements(project_id: UUID):
-    not_implemented("list ui elements")
+async def list_ui_elements(
+    project_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    module_id: UUID | None = None,
+    keyword: str | None = None,
+    status: str | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    await get_project_access(project_id, user, db)
+    stmt = select(UiElement).where(UiElement.project_id == project_id)
+    if module_id is not None:
+        stmt = stmt.where(UiElement.module_id == module_id)
+    if status:
+        stmt = stmt.where(UiElement.status == status)
+    if keyword:
+        pattern = f"%{keyword}%"
+        stmt = stmt.where(or_(UiElement.name.ilike(pattern), UiElement.page.ilike(pattern)))
+    total = await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = list(
+        (
+            await db.scalars(
+                stmt.order_by(UiElement.updated_at.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            )
+        ).all()
+    )
+    version_ids = [row.current_version_id for row in rows if row.current_version_id]
+    versions = (
+        {
+            version.id: version
+            for version in (
+                await db.scalars(
+                    select(UiElementVersion).where(UiElementVersion.id.in_(version_ids))
+                )
+            ).all()
+        }
+        if version_ids
+        else {}
+    )
+    items = [
+        _ui_element_out(row, versions.get(row.current_version_id)) for row in rows
+    ]
+    return ok({"items": items, "page": page, "page_size": page_size, "total": total})
 
 
-@router.post("/projects/{project_id}/ui-elements")
-async def create_ui_element(project_id: UUID):
-    not_implemented("create ui element")
+@router.post("/projects/{project_id}/ui-elements", status_code=201)
+async def create_ui_element(
+    project_id: UUID,
+    payload: UiElementCreate,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    await get_project_access(project_id, user, db, ProjectRole.MEMBER)
+    await _validate_module_for_project(project_id, payload.module_id, db)
+    exists = await db.scalar(
+        select(UiElement).where(
+            UiElement.project_id == project_id, UiElement.name == payload.name
+        )
+    )
+    if exists is not None:
+        raise AppError(409, "CONFLICT", "同名 UI 元素已存在")
+    element = UiElement(
+        project_id=project_id,
+        module_id=payload.module_id,
+        name=payload.name,
+        page=payload.page,
+        status="active",
+        created_by=user.id,
+        updated_by=user.id,
+    )
+    db.add(element)
+    await db.flush()
+    version = UiElementVersion(
+        element_id=element.id,
+        version=1,
+        locators=[locator.model_dump() for locator in payload.locators],
+        created_by=user.id,
+    )
+    db.add(version)
+    await db.flush()
+    element.current_version_id = version.id
+    await db.commit()
+    await db.refresh(element)
+    return ok(_ui_element_out(element, version))
 
 
 @router.get("/ui-elements/{element_id}")
-async def get_ui_element(element_id: UUID):
-    not_implemented("get ui element")
+async def get_ui_element(
+    element_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    element, version = await _get_ui_element(element_id, user, db)
+    return ok(_ui_element_out(element, version))
 
 
 @router.patch("/ui-elements/{element_id}")
-async def update_ui_element(element_id: UUID):
-    not_implemented("update ui element")
+async def update_ui_element(
+    element_id: UUID,
+    payload: UiElementUpdate,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    element, current_version = await _get_ui_element(
+        element_id, user, db, ProjectRole.MEMBER
+    )
+    fields = payload.model_dump(exclude_unset=True)
+    if "name" in fields and fields["name"] is None:
+        raise AppError(422, "VALIDATION_ERROR", "元素名称不能为空")
+    if "name" in fields and fields["name"] != element.name:
+        exists = await db.scalar(
+            select(UiElement).where(
+                UiElement.project_id == element.project_id,
+                UiElement.name == fields["name"],
+                UiElement.id != element.id,
+            )
+        )
+        if exists is not None:
+            raise AppError(409, "CONFLICT", "同名 UI 元素已存在")
+        element.name = fields["name"]
+    if "page" in fields:
+        element.page = fields["page"]
+    if "module_id" in fields:
+        await _validate_module_for_project(element.project_id, fields["module_id"], db)
+        element.module_id = fields["module_id"]
+
+    new_version: UiElementVersion | None = current_version
+    if "locators" in fields and fields["locators"] is not None:
+        locators = [locator.model_dump() for locator in payload.locators or []]
+        if locators != (current_version.locators if current_version else []):
+            max_version = (
+                await db.scalar(
+                    select(func.max(UiElementVersion.version)).where(
+                        UiElementVersion.element_id == element.id
+                    )
+                )
+                or 0
+            )
+            new_version = UiElementVersion(
+                element_id=element.id,
+                version=max_version + 1,
+                locators=locators,
+                created_by=user.id,
+            )
+            db.add(new_version)
+            await db.flush()
+            element.current_version_id = new_version.id
+    element.updated_by = user.id
+    await db.commit()
+    await db.refresh(element)
+    return ok(_ui_element_out(element, new_version))
 
 
 @router.delete("/ui-elements/{element_id}")
-async def delete_ui_element(element_id: UUID):
-    not_implemented("delete ui element")
+async def delete_ui_element(
+    element_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    element, version = await _get_ui_element(element_id, user, db, ProjectRole.MEMBER)
+    element.status = "deprecated"
+    element.updated_by = user.id
+    await db.commit()
+    await db.refresh(element)
+    return ok(_ui_element_out(element, version))
 
 
 @router.get("/ui-elements/{element_id}/versions")
-async def list_ui_element_versions(element_id: UUID):
-    not_implemented("list ui element versions")
+async def list_ui_element_versions(
+    element_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    element, _ = await _get_ui_element(element_id, user, db)
+    rows = list(
+        (
+            await db.scalars(
+                select(UiElementVersion)
+                .where(UiElementVersion.element_id == element.id)
+                .order_by(UiElementVersion.version.desc())
+            )
+        ).all()
+    )
+    items = [
+        UiElementVersionOut.model_validate(row).model_dump(mode="json") for row in rows
+    ]
+    return ok({"items": items, "page": 1, "page_size": len(items), "total": len(items)})

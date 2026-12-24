@@ -72,7 +72,19 @@ class AssertionSpec(BaseModel):
 class StepSpec(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
-    type: Literal["http", "wait"]
+    type: Literal[
+        "http",
+        "wait",
+        "ui.goto",
+        "ui.fill",
+        "ui.click",
+        "ui.press",
+        "ui.wait",
+        "ui.assert_visible",
+        "ui.assert_text",
+        "ui.assert_url",
+        "ui.screenshot",
+    ]
     name: str | None = Field(default=None, max_length=255)
     method: str | None = None
     url: str | None = None
@@ -86,6 +98,19 @@ class StepSpec(BaseModel):
     duration_ms: int | None = Field(default=None, ge=0, le=60000)
     extract: dict[str, str] = Field(default_factory=dict)
     assertions: list[AssertionSpec] = Field(default_factory=list)
+    element: str | None = Field(default=None, max_length=255)
+    selector: str | None = Field(default=None, max_length=512)
+    value: Any | None = None
+    op: str | None = None
+    key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("element", "selector")
+    @classmethod
+    def _strip_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
 
     @model_validator(mode="after")
     def _validate_step(self) -> "StepSpec":
@@ -96,9 +121,32 @@ class StepSpec(BaseModel):
             self.method = method
             if not (self.url or "").strip():
                 raise ValueError("http 步骤必须提供 url")
-        else:
+        elif self.type in ("wait", "ui.wait"):
             if self.duration_ms is None:
                 raise ValueError("wait 步骤必须提供 duration_ms")
+        elif self.type == "ui.goto":
+            if not (self.url or "").strip():
+                raise ValueError("ui.goto 步骤必须提供 url")
+        elif self.type in ("ui.fill", "ui.click", "ui.assert_visible", "ui.assert_text"):
+            if not (self.element or self.selector):
+                raise ValueError(f"{self.type} 步骤必须提供 element 或 selector")
+            if self.type == "ui.fill" and self.value is None:
+                raise ValueError("ui.fill 步骤必须提供 value")
+            if self.type == "ui.assert_text":
+                if self.value is None:
+                    raise ValueError("ui.assert_text 步骤必须提供 value")
+                self.op = self.op or "contains"
+                if self.op not in ASSERT_OPS:
+                    raise ValueError(f"不支持的断言操作符: {self.op}")
+        elif self.type == "ui.press":
+            if not self.key:
+                raise ValueError("ui.press 步骤必须提供 key")
+        elif self.type == "ui.assert_url":
+            if self.value is None:
+                raise ValueError("ui.assert_url 步骤必须提供 value")
+            self.op = self.op or "contains"
+            if self.op not in ASSERT_OPS:
+                raise ValueError(f"不支持的断言操作符: {self.op}")
         return self
 
 
@@ -108,6 +156,14 @@ class CaseContent(BaseModel):
     version: int = Field(default=1, ge=1, le=100)
     steps: list[StepSpec] = Field(default_factory=list, max_length=100)
     variables: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _validate_mixed_steps(self) -> "CaseContent":
+        has_ui = any(step.type.startswith("ui.") for step in self.steps)
+        has_http = any(step.type == "http" for step in self.steps)
+        if has_ui and has_http:
+            raise ValueError("同一用例暂不支持混合接口步骤和 UI 步骤")
+        return self
 
 
 def validate_case_content(content: Any) -> dict[str, Any]:

@@ -35,7 +35,8 @@ from app.schemas.plan import (
     RunExecutionOut,
     RunOut,
 )
-from app.services.dsl import execute_case_content, validate_case_content
+from app.services.dsl import validate_case_content
+from app.services.execution import execute_case_content_dispatch
 
 router = APIRouter()
 
@@ -349,13 +350,16 @@ async def _run_case_in_plan(
     )
     db.add(execution)
     await db.flush()
+    await db.commit()
     try:
-        results = await execute_case_content(
+        results = await execute_case_content_dispatch(
             content,
+            project_id=case.project_id,
             base_url=environment.base_url,
             env_headers=environment.headers_json or {},
             variables=variables,
             secret_values=secrets,
+            db=db,
         )
     except Exception as exc:  # noqa: BLE001
         results = [
@@ -415,6 +419,7 @@ async def _run_case_in_plan(
     execution.stats_json = stats
     execution.error_message = first_error
     execution.finished_at = finished
+    await db.commit()
     return str(final_status), duration_ms
 
 
@@ -473,6 +478,7 @@ async def trigger_plan_run(
     )
     db.add(run)
     await db.flush()
+    await db.commit()
 
     overall_started = time.perf_counter()
     passed_count = 0

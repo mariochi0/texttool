@@ -62,6 +62,19 @@ bash scripts/preview.sh
 
 默认监听 `8080`（与 Trae 预览的默认目标端口一致），默认账号：`admin / Admin12345`。
 
+首次执行 UI 用例前需准备 Playwright 浏览器：
+
+```bash
+cd backend
+.venv/bin/python -m playwright install chromium
+```
+
+如果环境中已有 Chrome / Chromium，也可以直接指定可执行文件路径，跳过下载：
+
+```bash
+BROWSER_EXECUTABLE_PATH=/path/to/chrome bash scripts/preview.sh
+```
+
 启动后请在 Trae 的预览面板中打开，不要手动把公开链接里的端口改成 `16000`；`16000` 是预览代理自身，会报 `dynamic target port not allowed`。
 
 如果 8080 被占用，可以换一个固定端口：
@@ -125,9 +138,10 @@ Vite 已将 `/api` 代理到 `http://localhost:8000`。
 ## 当前状态
 
 - 数据库：24 张业务表已落成 SQLAlchemy 模型，初始 Alembic 迁移可执行。
-- 后端：已实现本地账号登录 / 当前用户 / 修改密码，项目、成员、模块、环境、变量、接口定义 CRUD，OpenAPI / Swagger 导入（JSON / YAML），用例 CRUD、版本快照、评审状态流转与 HTTP 场景调试执行，测试计划 CRUD、用例编排、激活/归档、批量执行与执行批次/结果查询，以及 AI 项目配置、AI 用例草稿、自然语言转步骤、失败归因与草稿箱（编辑/采纳/拒绝/反馈）。
-- 前端：已完成登录页、路由鉴权、左侧功能导航、工作台（项目与执行统计、最近执行）、项目管理、接口管理、用例管理（列表、步骤编排器、变量提取、断言、调试结果）、项目设置（环境/变量管理）、测试计划（计划编辑、选用例、启用/归档、立即执行与结果弹窗）、执行与报告（批次列表、报告抽屉、步骤明细与断言/请求响应下钻）以及 AI 助手（模型配置、草稿生成、草稿箱、详情编辑/采纳/拒绝、执行失败一键归因弹窗）。
-- 调试执行器：支持 HTTP / wait 步骤、`{{变量}}` 替换、JSON 路径提取、状态码 / 响应头 / JSON / 文本 / 变量断言，单步调试与失败后跳过。
+- 后端：已实现本地账号登录 / 当前用户 / 修改密码，项目、成员、模块、环境、变量、接口定义 CRUD，OpenAPI / Swagger 导入（JSON / YAML），UI 元素库（多定位器、版本快照、启停用），用例 CRUD、版本快照、评审状态流转与调试执行，测试计划 CRUD、用例编排、激活/归档、批量执行与执行批次/结果查询，以及 AI 项目配置、AI 用例草稿、自然语言转步骤、失败归因与草稿箱（编辑/采纳/拒绝/反馈）。
+- 前端：已完成登录页、路由鉴权、左侧功能导航、工作台（项目与执行统计、最近执行）、项目管理、接口管理、UI 元素库（列表筛选、定位器编排、版本与状态）、用例管理（列表、步骤编排器、变量提取、断言、UI 步骤、调试结果与截图）、项目设置（环境/变量管理）、测试计划（计划编辑、选用例、启用/归档、立即执行与结果弹窗）、执行与报告（批次列表、报告抽屉、步骤明细、断言/请求响应下钻与截图）以及 AI 助手（模型配置、草稿生成、草稿箱、详情编辑/采纳/拒绝、执行失败一键归因弹窗）。
+- 调试执行器：支持 HTTP / wait / UI 步骤、`{{变量}}` 替换、JSON 路径提取、状态码 / 响应头 / JSON / 文本 / 变量断言，单步调试与失败后跳过。
+- Playwright Runner：使用 Playwright headless Chromium 执行 `ui.goto / ui.fill / ui.click / ui.press / ui.wait / ui.assert_visible / ui.assert_text / ui.assert_url / ui.screenshot` 等步骤；元素按 UI 元素库定位器列表顺序回退，支持 CSS 选择器直接定位；失败自动补截图；步骤截图以 base64 随响应返回，敏感变量脱敏。
 - AI：支持 `internal` 内置规则（离线可用）与 `openai_compatible` 兼容接口，API Key 加密存储；所有输出先进入草稿箱，人工确认后才生成正式用例；失败归因支持 product_defect / script_issue / env_issue / data_issue / unknown。
-- 仍未实现：测试点生成、AI 质量反馈落库、UI 元素库、Token、通知、审计查询、质量门禁与缺陷关联等（返回 501）。
-- Runner / Worker：Celery 应用与 Playwright 镜像骨架已配置。
+- 仍未实现：测试点生成、AI 质量反馈落库、Token、通知、审计查询、质量门禁与缺陷关联等（返回 501）。
+- Runner / Worker：Celery 应用与 Playwright 镜像骨架已配置；本地预览使用内嵌 asyncio Playwright Runner（需安装 Chromium）。
