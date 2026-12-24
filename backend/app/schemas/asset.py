@@ -118,7 +118,7 @@ class ApiDefinitionOut(BaseModel):
     updated_at: datetime
 
 
-UiLocatorType = Literal["testid", "css", "text", "xpath", "placeholder", "label"]
+UiLocatorType = Literal["testid", "id", "css", "text", "xpath", "placeholder", "label"]
 
 
 class UiLocator(BaseModel):

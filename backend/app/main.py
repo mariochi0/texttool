@@ -12,6 +12,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import engine
+from app.services.recorder import recorder_manager
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
@@ -35,6 +36,7 @@ def _request_id(request: Request) -> str | None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+    await recorder_manager.close_all()
     await engine.dispose()
 
 

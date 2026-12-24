@@ -5,13 +5,15 @@ import {
   ArrowUp,
   Delete,
   Plus,
+  VideoCamera,
   VideoPlay,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import http from "@/api/http";
+import ScriptRecorderDialog from "@/components/ScriptRecorderDialog.vue";
 
 interface ModuleNode {
   id: string;
@@ -203,6 +205,7 @@ const debugBaseUrl = ref("");
 const debugDialogVisible = ref(false);
 const debugExecution = ref<ExecutionDetail | null>(null);
 const debugSteps = ref<StepResult[]>([]);
+const recorderVisible = ref(false);
 
 const statusLabels: Record<string, string> = {
   draft: "草稿",
@@ -783,6 +786,26 @@ function handlePageChange(next: number) {
   fetchCases();
 }
 
+async function handleRecordingCreated(payload: { caseId: string; name: string }) {
+  await Promise.all([fetchUiElements(), fetchCases()]);
+  if (!payload.caseId) return;
+  try {
+    const response = await http.get<ApiResponse<CaseDetail>>(`/cases/${payload.caseId}`, {
+      params: { include_content: true },
+    });
+    applyDetail(response.data.data);
+    mode.value = "editor";
+  } catch (error) {
+    ElMessage.error(errorMessage(error));
+  }
+}
+
+watch(recorderVisible, (value) => {
+  if (!value) {
+    void Promise.all([fetchCases(), fetchUiElements()]);
+  }
+});
+
 onMounted(async () => {
   await Promise.all([fetchModules(), fetchEnvironments(), fetchUiElements()]);
   await fetchCases();
@@ -798,7 +821,10 @@ onMounted(async () => {
             <h3>用例管理</h3>
             <p class="subtitle">支持接口与 UI 用例、版本快照、评审流转与场景调试</p>
           </div>
-          <el-button type="primary" :icon="Plus" @click="resetNewCase">新建用例</el-button>
+          <div class="header-actions">
+            <el-button :icon="VideoCamera" @click="recorderVisible = true">录制脚本</el-button>
+            <el-button type="primary" :icon="Plus" @click="resetNewCase">新建用例</el-button>
+          </div>
         </div>
         <div class="filters">
           <el-input
@@ -1255,6 +1281,12 @@ onMounted(async () => {
       </template>
       <el-empty v-else description="暂无调试结果" />
     </el-dialog>
+
+    <ScriptRecorderDialog
+      v-model="recorderVisible"
+      :project-id="projectId"
+      @created="handleRecordingCreated"
+    />
   </div>
 </template>
 
@@ -1290,6 +1322,13 @@ onMounted(async () => {
 .panel-header h3 {
   margin: 0 0 4px;
   font-size: 18px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .subtitle {

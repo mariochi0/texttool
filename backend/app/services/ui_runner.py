@@ -40,6 +40,9 @@ def _build_locator(page: Any, locator: dict) -> Any:
     value = str(locator.get("value", ""))
     if locator_type == "testid":
         return page.get_by_test_id(value)
+    if locator_type == "id":
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+        return page.locator(f'[id="{escaped}"]')
     if locator_type == "css":
         return page.locator(value)
     if locator_type == "text":

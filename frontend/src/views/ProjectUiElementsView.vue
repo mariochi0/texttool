@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Delete, Plus } from "@element-plus/icons-vue";
+import { Delete, Plus, VideoCamera } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import http from "@/api/http";
+import ScriptRecorderDialog from "@/components/ScriptRecorderDialog.vue";
 
 interface Locator {
   type: string;
@@ -54,6 +55,7 @@ const filters = reactive({ keyword: "", status: "active", moduleId: "" });
 const modules = ref<ModuleItem[]>([]);
 
 const dialogVisible = ref(false);
+const recorderVisible = ref(false);
 const submitting = ref(false);
 const editingId = ref<string | null>(null);
 const form = reactive({
@@ -65,6 +67,7 @@ const form = reactive({
 
 const locatorTypes = [
   { label: "data-testid", value: "testid" },
+  { label: "id", value: "id" },
   { label: "CSS 选择器", value: "css" },
   { label: "文本 text", value: "text" },
   { label: "XPath", value: "xpath" },
@@ -244,6 +247,12 @@ function flattenModules(items: ModuleItem[], depth = 0): Array<{ id: string; lab
 
 const moduleOptions = computed(() => flattenModules(modules.value));
 
+watch(recorderVisible, (value) => {
+  if (!value) {
+    void fetchElements();
+  }
+});
+
 onMounted(async () => {
   await Promise.all([fetchModules(), fetchElements()]);
 });
@@ -257,7 +266,10 @@ onMounted(async () => {
           <h3>UI 元素库</h3>
           <p class="subtitle">维护页面元素定位器，按优先级排序；Playwright 执行时依次尝试每个定位器</p>
         </div>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新建元素</el-button>
+        <div class="header-actions">
+          <el-button :icon="VideoCamera" @click="recorderVisible = true">录制脚本</el-button>
+          <el-button type="primary" :icon="Plus" @click="openCreate">新建元素</el-button>
+        </div>
       </div>
 
       <div class="filters">
@@ -368,6 +380,8 @@ onMounted(async () => {
         <el-button type="primary" :loading="submitting" @click="submitElement">保存</el-button>
       </template>
     </el-dialog>
+
+    <ScriptRecorderDialog v-model="recorderVisible" :project-id="projectId" />
   </div>
 </template>
 
@@ -396,6 +410,13 @@ onMounted(async () => {
 .panel-header h3 {
   margin: 0 0 4px;
   font-size: 18px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .subtitle {
