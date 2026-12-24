@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Refresh } from "@element-plus/icons-vue";
+import { MagicStick, Refresh } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
@@ -133,6 +133,35 @@ const stepLoading = ref(false);
 const currentCase = ref<RunCaseResult | null>(null);
 const execution = ref<ExecutionDetail | null>(null);
 const steps = ref<StepItem[]>([]);
+
+const triageLoading = ref(false);
+const triageDialogVisible = ref(false);
+const triageSuggestion = ref<{
+  id: string;
+  confidence: number | null;
+  output_json: {
+    category?: string;
+    summary?: string;
+    evidence?: Array<{ type?: string; ref?: string; detail?: string }>;
+    suggestions?: string[];
+  };
+} | null>(null);
+
+const categoryLabels: Record<string, string> = {
+  product_defect: "产品缺陷",
+  script_issue: "脚本问题",
+  env_issue: "环境问题",
+  data_issue: "数据问题",
+  unknown: "未知原因",
+};
+
+const categoryTypes: Record<string, "danger" | "warning" | "info" | "success"> = {
+  product_defect: "danger",
+  script_issue: "warning",
+  env_issue: "info",
+  data_issue: "info",
+  unknown: "info",
+};
 
 const statusLabels: Record<string, string> = {
   success: "成功",
@@ -313,6 +342,23 @@ async function openSteps(row: RunCaseResult) {
     ElMessage.error(errorMessage(error));
   } finally {
     stepLoading.value = false;
+  }
+}
+
+async function runTriage() {
+  if (!currentCase.value) return;
+  triageLoading.value = true;
+  try {
+    const response = await http.post<ApiResponse<{ suggestion: typeof triageSuggestion.value }>>(
+      `/executions/${currentCase.value.execution_id}/ai/triage`,
+      {},
+    );
+    triageSuggestion.value = response.data.data.suggestion;
+    triageDialogVisible.value = true;
+  } catch (error) {
+    ElMessage.error(errorMessage(error));
+  } finally {
+    triageLoading.value = false;
   }
 }
 
@@ -501,6 +547,17 @@ onMounted(async () => {
               时长 {{ execution?.duration_ms ?? currentCase.duration_ms ?? 0 }} ms · 尝试次数
               {{ execution?.attempt ?? 1 }}
             </span>
+            <el-button
+              v-if="currentCase.status !== 'success'"
+              type="primary"
+              plain
+              size="small"
+              :icon="MagicStick"
+              :loading="triageLoading"
+              @click="runTriage"
+            >
+              AI 失败归因
+            </el-button>
           </div>
           <el-alert
             v-if="execution?.error_message || currentCase.error_message"
@@ -585,6 +642,46 @@ onMounted(async () => {
           <pre v-if="step.log_text" class="json-block log-block">{{ step.log_text }}</pre>
         </div>
       </div>
+    </el-dialog>
+
+    <el-dialog v-model="triageDialogVisible" title="AI 失败归因" width="620px">
+      <template v-if="triageSuggestion">
+        <div class="triage-head">
+          <el-tag :type="categoryTypes[triageSuggestion.output_json.category ?? ''] ?? 'info'">
+            {{ categoryLabels[triageSuggestion.output_json.category ?? ""] ?? triageSuggestion.output_json.category }}
+          </el-tag>
+          <strong>{{ triageSuggestion.output_json.summary }}</strong>
+          <span class="subtitle">
+            置信度
+            {{
+              triageSuggestion.confidence != null
+                ? `${Math.round(triageSuggestion.confidence * 100)}%`
+                : "-"
+            }}
+          </span>
+        </div>
+        <div v-if="triageSuggestion.output_json.evidence?.length" class="triage-block">
+          <div class="triage-block-title">证据</div>
+          <ul class="triage-list">
+            <li v-for="(item, index) in triageSuggestion.output_json.evidence" :key="index">
+              <el-tag size="small" type="info" effect="plain">{{ item.type }}</el-tag>
+              <span>{{ item.detail }}</span>
+            </li>
+          </ul>
+        </div>
+        <div v-if="triageSuggestion.output_json.suggestions?.length" class="triage-block">
+          <div class="triage-block-title">建议动作</div>
+          <ul class="triage-list">
+            <li v-for="(item, index) in triageSuggestion.output_json.suggestions" :key="index">
+              {{ item }}
+            </li>
+          </ul>
+        </div>
+        <div class="subtitle">该归因已写入 AI 草稿箱，可在 AI 助手中查看与拒绝。</div>
+      </template>
+      <template #footer>
+        <el-button @click="triageDialogVisible = false">关闭</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -789,6 +886,40 @@ onMounted(async () => {
 
 .log-block {
   margin-top: 8px;
+}
+
+.triage-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  color: #1e293b;
+}
+
+.triage-block {
+  margin-bottom: 12px;
+}
+
+.triage-block-title {
+  margin-bottom: 6px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.triage-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.triage-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 @media (max-width: 960px) {
