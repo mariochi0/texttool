@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 FRONTEND_DIR="$ROOT_DIR/frontend"
 PYTHON_BIN="${PYTHON_BIN:-$BACKEND_DIR/.venv/bin/python}"
-PORT="${PORT:-8000}"
+PORT="${PORT:-8080}"
 
 if [ ! -x "$PYTHON_BIN" ]; then
   echo "未找到后端虚拟环境: $PYTHON_BIN"

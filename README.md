@@ -60,17 +60,15 @@ cd ..
 bash scripts/preview.sh
 ```
 
-然后预览 `http://localhost:8000`，默认账号：`admin / Admin12345`。
+默认监听 `8080`（与 Trae 预览的默认目标端口一致），默认账号：`admin / Admin12345`。
 
-如果 8000 端口被旧项目占用，可以换一个固定端口：
+启动后请在 Trae 的预览面板中打开，不要手动把公开链接里的端口改成 `16000`；`16000` 是预览代理自身，会报 `dynamic target port not allowed`。
+
+如果 8080 被占用，可以换一个固定端口：
 
 ```bash
-PORT=8001 bash scripts/preview.sh
+PORT=8081 bash scripts/preview.sh
 ```
-
-然后预览 `http://localhost:8001`。
-
-在 Trae 远程环境中，预览链接里的 `-p-` 后必须是实际应用端口（如 `-p-8001`），不能是预览代理端口 `16000`；否则会报 `dynamic target port not allowed`。
 
 ## 快速启动（Docker Compose）
 
