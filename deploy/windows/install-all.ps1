@@ -77,6 +77,28 @@ function Test-DockerEngine {
   }
 }
 
+function Test-WindowsFeaturesReady {
+  try {
+    $wsl = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Windows-Subsystem-Linux -ErrorAction Stop
+    $vmp = Get-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -ErrorAction Stop
+    return ($wsl.State -eq 'Enabled' -and $vmp.State -eq 'Enabled')
+  } catch {
+    return $true
+  }
+}
+
+function Enable-VirtualizationFeatures {
+  if (Test-WindowsFeaturesReady) {
+    return $false
+  }
+  Write-Step "启用 WSL 与虚拟机平台 Windows 功能"
+  Write-Info "Docker Desktop 需要 WSL 与“虚拟机平台”功能，启用后需要重启电脑才能生效。"
+  $dism = Join-Path $env:SystemRoot 'System32\dism.exe'
+  & $dism /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart | Out-Null
+  & $dism /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart | Out-Null
+  return $true
+}
+
 if (-not (Test-IsAdmin)) {
   Write-Host "需要管理员权限来安装 Docker Desktop。" -ForegroundColor Yellow
   Write-Host "请右键“Windows PowerShell”选择“以管理员身份运行”后再执行安装命令。" -ForegroundColor Yellow
@@ -86,6 +108,13 @@ if (-not (Test-IsAdmin)) {
 
 try {
   Write-Step "检查基础环境"
+
+  if (Enable-VirtualizationFeatures) {
+    Write-Host ""
+    Write-Host "已启用 WSL 与虚拟机平台功能，请先重启电脑，然后重新执行安装命令。" -ForegroundColor Yellow
+    Write-Host "重启后再执行一次相同的安装命令即可继续自动安装。" -ForegroundColor Yellow
+    return
+  }
 
   # 1. Git
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
