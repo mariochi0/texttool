@@ -1,1 +1,96 @@
-# texttool
+# Unified Test Platform
+
+内部自用的一体化测试平台，首期覆盖测试管理、接口自动化、UI 自动化与 AI 用例 / 失败归因。
+
+## 文档
+
+- [首期 PRD 与功能清单](docs/phase1-prd.md)
+- [数据模型设计](docs/data-model.md)
+- [API 接口约定](docs/api-contract.md)
+
+## 目录结构
+
+```text
+.
+├── backend/               # FastAPI + SQLAlchemy + Alembic + Celery
+│   ├── app/
+│   │   ├── api/v1/        # 按领域拆分的路由（当前为占位实现）
+│   │   ├── core/          # 配置
+│   │   ├── db/            # 连接、Base、Mixin
+│   │   ├── models/        # SQLAlchemy 模型（待按数据模型填充）
+│   │   ├── schemas/       # Pydantic 公共响应模型
+│   │   ├── services/      # 领域服务
+│   │   ├── runner/        # 执行器协议与结果结构
+│   │   ├── worker/        # Celery 应用
+│   │   └── main.py
+│   ├── alembic/           # 数据库迁移
+│   ├── Dockerfile
+│   └── pyproject.toml
+├── frontend/              # Vue 3 + TypeScript + Element Plus + Vite
+│   ├── src/
+│   │   ├── api/           # Axios 实例
+│   │   ├── components/    # 公共组件
+│   │   ├── layouts/       # 应用布局
+│   │   ├── router/        # 路由
+│   │   ├── styles/        # 全局样式
+│   │   └── views/         # 页面骨架
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── runner/                # Playwright Runner 镜像骨架
+├── deploy/                # Docker Compose 与本地环境变量
+└── docs/                  # PRD、数据模型、API 契约
+```
+
+## 快速启动（Docker Compose）
+
+```bash
+cp deploy/.env.example deploy/.env
+cd deploy
+docker compose up --build -d
+```
+
+启动后：
+
+- 前端：http://localhost:8080
+- 后端健康检查：http://localhost:8000/api/v1/health
+- API 文档：http://localhost:8000/docs
+- MinIO 控制台：http://localhost:9001
+
+数据库迁移（模型与迁移脚本补齐后）：
+
+```bash
+cd deploy
+docker compose exec backend alembic upgrade head
+```
+
+## 本地开发
+
+### 后端
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp ../deploy/.env.example .env    # 按需修改连接地址
+uvicorn app.main:app --reload
+```
+
+先用 Compose 启动依赖：`cd deploy && docker compose up -d postgres redis minio minio-init`。
+
+### 前端
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Vite 已将 `/api` 代理到 `http://localhost:8000`。
+
+## 当前状态
+
+- 后端：应用可启动，`/api/v1/health` 可用；其余路由按 API 契约建好占位（返回 501）。
+- 前端：布局、路由与各模块页面骨架已就绪，等待接入接口。
+- 数据库：Base、Mixin、Alembic 环境已配置，业务模型与迁移待补充。
+- Runner / Worker：Celery 应用与 Playwright 镜像骨架已配置。
