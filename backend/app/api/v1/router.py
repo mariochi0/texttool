@@ -6,6 +6,7 @@ from app.api.v1.endpoints import (
     auth,
     cases,
     health,
+    plans,
     projects,
     system,
     testing,
@@ -19,6 +20,7 @@ api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(projects.router, tags=["projects"])
 api_router.include_router(assets.router, tags=["assets"])
 api_router.include_router(cases.router, tags=["testing"])
+api_router.include_router(plans.router, tags=["testing"])
 api_router.include_router(testing.router, tags=["testing"])
 api_router.include_router(ai.router, tags=["ai"])
 api_router.include_router(system.router, tags=["system"])
